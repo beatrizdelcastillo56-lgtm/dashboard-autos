@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BMW usados: plan 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body>
+
+<!-- ===== Acceso ===== -->
+<div class="auth" id="vLogin" hidden>
+ <div class="card">
+  <h1>Dashboard de autos usados</h1>
+  <p id="lSub">Inicie sesión para ver y gestionar las ventas.</p>
+  <form id="fLogin" novalidate>
+   <label class="f" id="lNomW" hidden>Nombre<input id="lNom" autocomplete="name" maxlength="80"></label>
+   <label class="f">Correo<input id="lEmail" type="email" autocomplete="email" required></label>
+   <label class="f" id="lPassW">Contraseña<input id="lPass" type="password" autocomplete="current-password" minlength="8" required></label>
+   <button class="btn" id="lBtn" type="submit">Ingresar</button>
+   <p class="amsg" id="lMsg" role="status" aria-live="polite"></p>
+   <div class="links">
+    <button type="button" id="lMode">Crear una cuenta</button>
+    <button type="button" id="lForgot">Olvidé mi contraseña</button>
+   </div>
+  </form>
+ </div>
+</div>
+
+<div class="auth" id="vPend" hidden>
+ <div class="card">
+  <h1>Cuenta pendiente</h1>
+  <p>Su cuenta (<b id="pEmail"></b>) está registrada, pero un administrador debe activarla y asignarle un rol antes de que pueda ver los datos.</p>
+  <div class="dact"><button class="btn sec" id="pOut" type="button">Cerrar sesión</button><button class="btn" id="pRe" type="button">Volver a comprobar</button></div>
+ </div>
+</div>
+
+<div class="auth" id="vRecov" hidden>
+ <div class="card">
+  <h1>Nueva contraseña</h1>
+  <form id="fRecov" novalidate>
+   <label class="f">Nueva contraseña (mínimo 8 caracteres)<input id="rPass" type="password" autocomplete="new-password" minlength="8" required></label>
+   <label class="f">Repetir contraseña<input id="rPass2" type="password" autocomplete="new-password" minlength="8" required></label>
+   <button class="btn" type="submit">Guardar contraseña</button>
+   <p class="amsg" id="rMsg" role="status" aria-live="polite"></p>
+  </form>
+ </div>
+</div>
+
+<div class="auth" id="vLoad"><div class="card"><h1>Cargando…</h1><p id="ldMsg">Conectando con la base de datos.</p></div></div>
+
+<!-- ===== Aplicación ===== -->
+<div id="vApp" hidden>
+<header class="band top"><div class="wrap">
+<div class="hd">
+<h1 id="h1">Cargando…</h1>
+<div class="imp">
+<label class="cur" for="sy">Año de las ventas<select id="sy"></select></label>
+<button type="button" id="btnImp" class="ibtn" data-min="editor">Importar CSV o Excel</button>
+<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls" hidden>
+<div class="user"><span id="uEmail"></span><span class="rolb" id="uRol"></span><button type="button" id="btnOut" class="ibtn ghost">Salir</button></div>
+</div>
+</div>
+<p class="src" id="src"></p>
+<p class="msg" id="msg" role="status" aria-live="polite"></p>
+<div class="kpis" id="kpis"></div>
+</div></header>
+
+<div id="nodata" class="band" hidden><div class="wrap nodata" id="nodataTxt"></div></div>
+
+<div id="ana">
+<section class="band"><div class="wrap">
+<h2 id="hpred">Cinco predicciones</h2>
+<div class="preds" id="preds"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2 id="hexp">Explorar las ventas</h2>
+<p class="lead">Los filtros cambian las cifras y todos los gráficos de esta sección.</p>
+<div class="filters">
+<div class="seg" role="group" aria-label="Segmento" id="fseg"></div>
+<label class="fl" for="ffuel">Combustible<select id="ffuel"></select></label>
+<label class="fl" for="ftr">Transmisión<select id="ftr"></select></label>
+</div>
+<div class="kpis sm" id="fk"></div>
+<div class="grid2 even" style="margin-top:22px">
+<div><h3>Precio mediano por año de fabricación</h3><div class="rows" id="cy"></div><p class="note">Pase el cursor sobre una barra para ver unidades y kilometraje mediano.</p></div>
+<div><h3>Precio mediano por kilometraje</h3><div class="rows" id="ck"></div><p class="note" id="nk"></p></div>
+</div>
+<div class="grid2 even" style="margin-top:28px">
+<div><h3>Combustible según año de fabricación (% de ventas)</h3><div class="legend" id="lgf"></div><div class="fig" style="min-height:280px"><svg id="sf" aria-label="Participación por combustible"></svg></div></div>
+<div><h3>Transmisión según año de fabricación (% de ventas)</h3><div class="legend" id="lgt"></div><div class="fig" style="min-height:280px"><svg id="st" aria-label="Participación por transmisión"></svg></div></div>
+</div>
+<div class="grid2" style="margin-top:28px">
+<div><h3>Modelos que más ingresan</h3><div class="scroll"><table id="tm"><thead><tr><th>Modelo</th><th class="n">Unidades</th><th class="n">Precio mediano</th><th class="n">% ingresos</th></tr></thead><tbody></tbody></table></div></div>
+<div><h3>Segmentos: unidades vs. ingresos</h3><div class="legend"><span><i class="c1"></i>Unidades</span><span><i class="c2"></i>Ingresos</span></div><div id="sg"></div><p class="note">Sedán/hatch: Series 1 a 5. SUV: X1 a X7. Premium: M, i, Z y Series 6 a 8.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Herramientas para decidir compras</h2>
+<div class="grid2 even">
+<div class="panel">
+<h3>Tasador: valor hoy y en 12 meses</h3>
+<div class="form">
+<label for="tmod">Modelo<select id="tmod"></select></label>
+<label for="tyr">Año<select id="tyr"></select></label>
+<label for="tkm">Millas actuales<input id="tkm" type="number" min="0" step="1000" value="30000" inputmode="numeric"></label>
+<label for="tfu">Combustible<select id="tfu"></select></label>
+<label for="ttr">Transmisión<select id="ttr"></select></label>
+<label for="tan">Millas por año<input id="tan" type="number" min="0" step="1000" value="8000" inputmode="numeric"></label>
+</div>
+<div class="out">
+<div><span>Valor estimado hoy</span><b id="v25">—</b><small id="r25"></small></div>
+<div><span>En 12 meses</span><b id="v26">—</b><small id="d26"></small></div>
+</div>
+<p class="note" id="ntas"></p>
+</div>
+<div class="panel">
+<h3>Costo de un inventario que no rota</h3>
+<div class="form">
+<label for="iu">Autos en stock<input id="iu" type="number" min="1" step="1" value="120" inputmode="numeric"></label>
+<label for="iv">Valor promedio<input id="iv" type="number" min="1000" step="500" value="22700" inputmode="numeric"></label>
+</div>
+<label for="im" class="rl">Meses promedio en stock: <b id="imv">3</b></label>
+<input type="range" id="im" min="1" max="12" step="1" value="3">
+<div class="out">
+<div><span>Valor que se pierde</span><b id="il">—</b><small id="ip"></small></div>
+<div><span>Si rota en 1 mes</span><b id="i1">—</b><small>pérdida por antigüedad</small></div>
+</div>
+<p class="note" id="ninv"></p>
+</div>
+</div>
+<details>
+<summary>Metodología y limitaciones</summary>
+<ul id="meth"></ul>
+</details>
+</div></section>
+</div>
+
+<section class="band" id="gest"><div class="wrap">
+<h2>Gestionar datos</h2>
+<p class="lead" id="gLead"></p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div id="tabBody"></div>
+<details>
+<summary>Qué archivo puedo importar</summary>
+<ul>
+<li>CSV (separado por coma o punto y coma) o Excel (.xlsx, .xls); se lee la primera hoja.</li>
+<li>Columnas necesarias: <b>modelo</b> (model), <b>año</b> de fabricación (year) y <b>precio</b> de venta (price).</li>
+<li>Opcionales: <b>transmisión</b> (transmission), <b>millas</b> o kilometraje (mileage), <b>combustible</b> (fuelType) y <b>cilindrada</b> (engineSize). Acepta nombres en español o inglés.</li>
+<li>Antes de grabar verá un resumen. Las filas repetidas dentro del archivo se omiten y las inválidas se informan. La importación es todo o nada: si falla, no se graba ninguna fila.</li>
+<li>Los editores pueden <b>agregar</b> ventas; solo un administrador puede <b>reemplazar</b> todas las ventas (quedan eliminadas, no borradas, y se pueden restaurar).</li>
+</ul>
+</details>
+</div></section>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dForm" novalidate></form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/dashboard.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
